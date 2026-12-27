@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.4.1 - 2026-12-27
+
+- Highlight an installed operator (`ZZ + QQ := …`, `Sequence_* := …`) as
+  `@operator` instead of `@function.method`, as everywhere else.
+- Leave semantic highlighting to the language server: drop the captures of
+  subscripts (`R_0` as `@property`), numbers coerced into a ring (`2_QQ` as
+  `@number`), and `importFrom_Core` / `exportFrom_Core`.
+- Highlight a quoted operator (`symbol +`) as `@operator` instead of `@variable`.
+- Highlight `then` and `else` of a `try` as `@keyword.conditional`, and `local`,
+  `global`, `symbol`, `threadVariable`, `threadLocal` as `@keyword`.
+
 ## 6.4.0 - 2026-11-18
 
 - Parse Core's Unicode operator synonyms (`⊗ ← → ⇒ ≠ ⊕ ≪ ≫ ∧ ∨ ≤ ≥ ⊢`) exactly

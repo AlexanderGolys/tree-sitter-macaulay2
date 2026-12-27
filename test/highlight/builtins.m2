@@ -25,10 +25,6 @@ needsPackage "Graphs"
 -- <- function
 --           ^ module
 
-Core$importFrom_Core
--- <- function
---              ^ module
-
 getWWW "https://macaulay2.com"
 -- <- function.builtin
 --     ^ string.special.url
@@ -65,4 +61,4 @@ f = (x, y) -> x
 
   R_0
 -- ^ operator
---  ^ property
+--  ^ number

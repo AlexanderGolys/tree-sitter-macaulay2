@@ -39,20 +39,28 @@
 (symbol) @variable
 
 ; symbol x, local x, global x
-; The quoted name is the expression's sole named child. Avoid its field name here
-; so highlighting remains compatible across the symbol -> token field rename.
-(quote_expression (_) @variable)
+(quote_expression
+  token: (symbol) @variable)
+
+; symbol ||, symbol ^: a quoted operator stays an operator; symbol if, a keyword.
+((quote_expression
+  token: (keyword) @operator)
+  (#match? @operator "^[^A-Za-z]"))
+
+((quote_expression
+  token: (keyword) @keyword)
+  (#match? @keyword "^[A-Za-z]"))
 
 ; Operators
 ; Operator-bearing nodes keep this field across the assignment/structured-
 ; binding CST split, so avoid coupling the base capture to every node name.
 ; Binary `.` and `#` are punctuation instead, see below; the prefix length
 ; `#L` and the tests `.?` and `#?` stay operators.
-((_ operator: _ @operator)
-  (#not-any-of? @operator "." "#"))
+(_ operator: _ @operator)
 
-(prefix_expression
-  operator: "#" @operator)
+; Member access and indexing: x.name, H#key
+(binary_expression
+  operator: ["." "#"] @punctuation.delimiter)
 
 ; Punctuation
 [
@@ -71,18 +79,12 @@
   ";"
 ] @punctuation.delimiter
 
-; Member access and indexing: x.name, H#key
-(binary_expression
-  operator: ["." "#"] @punctuation.delimiter)
-
 ; Conditionals: if c then a else b
-"if" @keyword.conditional
+(if_statement "if" @keyword.conditional)
 
-(if_statement
-  (then_clause "then" @keyword.conditional))
+(then_clause "then" @keyword.conditional)
 
-(if_statement
-  (else_clause "else" @keyword.conditional))
+(else_clause "else" @keyword.conditional)
 
 ; Loops: for i from 1 to n when odd i list i
 ;        for x in L do print x
@@ -94,9 +96,9 @@
   "to"
   "when"
   "list"
+  "do"
+  "from"
 ] @keyword.repeat
-
-(iteration_range "from" @keyword.repeat)
 
 (loop_body "do" @keyword.repeat)
 
@@ -110,12 +112,6 @@
   "except"
   "shield"
 ] @keyword.exception
-
-(try_statement
-  (then_clause "then" @keyword.exception))
-
-(try_statement
-  (else_clause "else" @keyword.exception))
 
 (except_clause "do" @keyword.exception)
 
@@ -131,7 +127,7 @@
   "symbol"
   "threadVariable"
   "threadLocal"
-] @keyword.modifier
+] @keyword
 
 [
   "time"
@@ -155,16 +151,6 @@
 ] @keyword
 
 (new_statement "from" @keyword)
-
-; 2_QQ, 1.5_RR: a number coerced into a ring reads as one literal.
-((binary_expression
-  left_operand: [
-    (integer_literal)
-    (float_literal)
-  ]
-  operator: "_"
-  right: (symbol)) @number
-  (#set! priority 151))
 
 ; Function parameters: (x, y) -> x + y
 (lambda_expression
@@ -193,17 +179,12 @@
 ]
 
 
-; Subscripts: R_0, x_i
-(binary_expression
-  operator: "_"
-  right: [(symbol) (integer_literal)] @property)
-
 
 
 ; Types
 (new_statement
-  class: (_) @type
-  parent: (_) @type)
+  class: (symbol) @type
+  parent: (symbol) @type)
 
 ; Application by adjacency: f x
 (binary_expression
@@ -218,13 +199,13 @@
 ;   f ZZ := x -> ...               installs method f        on domain ZZ
 ;   f(ZZ, QQ) := (a, b) -> ...     installs method f        on (ZZ, QQ)
 ;   Matrix Vector := (M, v) -> ... installs adjacency       on (Matrix, Vector)
-;   ZZ + QQ := (a, b) -> ...       installs method +        on (ZZ, QQ)
-;   - ZZ := x -> ...               installs prefix method - on ZZ
-;   not ZZ := x -> ...             installs on ZZ; not stays an operator
-;   ZZ ! := x -> ...               installs postfix method ! on ZZ
+;   ZZ + QQ := (a, b) -> ...       installs operator +        on (ZZ, QQ)
+;   - ZZ := x -> ...               installs prefix operator - on ZZ
+;   ZZ ! := x -> ...               installs postfix operator ! on ZZ
 ;   f ZZ := String => x -> ...     declares String as the typical value
 ;
-; The installed method is @function.method, every domain type is @type.parameter.
+; A method installed by name is @function.method, an installed operator stays
+; @operator as anywhere else, and every domain type is @type.parameter.
 [
   (binary_installation
     operator: _ @keyword.operator)
@@ -258,30 +239,22 @@
       (parenthesized_expression (_) @type.parameter)
     ]))
 
-; Infix, prefix, and postfix installations expose their method sign directly.
-; Adjacency (implicit or spelled SPACE) and member access are not method signs:
+; Adjacency (implicit or spelled SPACE) and member access install no operator:
 ; the implicit adjacency operator is empty, the rest are excluded by text.
 ((binary_installation
   left: (binary_expression
     left_operand: (_) @type.parameter
-    operator: _ @function.method
+    operator: _ @operator
     right: (_) @type.parameter))
-  (#not-match? @function.method "^((Core\\$)?SPACE|[.#][?]?)?$"))
+  (#not-match? @operator "^((Core\\$)?SPACE|[.#][?]?)?$"))
 
 (prefix_installation
   left: (prefix_expression
     operand: (_) @type.parameter))
 
-; `not` stays an operator even where it is installed.
-((prefix_installation
-  left: (prefix_expression
-    operator: _ @function.method))
-  (#not-match? @function.method "^(Core\\$)?not$"))
-
 (postfix_installation
   left: (postfix_expression
-    operand: (_) @type.parameter
-    operator: _ @function.method))
+    operand: (_) @type.parameter))
 
 ; A typical value belongs to the installed signature.
 [
@@ -305,7 +278,7 @@
   operator: "SPACE"
   right: (sequence
     (quote_expression
-      (_) @function.method)
+      (_) @operator)
     .
     (_) @type.parameter
     .
@@ -359,7 +332,7 @@
   ])
   (#match? @function.builtin "^(Core\\$)?(splitWWW|getWWW|urlEncode)$"))
 
-; Packages: needsPackage "Graphs", importFrom_Core {...}
+; Packages: needsPackage "Graphs"
 ((binary_expression
   left_operand: (symbol) @function
   operator: "SPACE"
@@ -372,12 +345,6 @@
     (sequence . (string_literal) @module)
   ])
   (#match? @function "^(Core\\$)?(loadPackage|installPackage|uninstallPackage|needsPackage|endPackage|newPackage)$"))
-
-((binary_expression
-  left_operand: (symbol) @function
-  operator: "_"
-  right: (symbol) @module)
-  (#match? @function "^(Core\\$)?(importFrom|exportFrom)$"))
 
 ; load "file.m2"
 ((binary_expression

@@ -1,4 +1,4 @@
--- Conditionals: only the keywords of an if expression.
+-- Conditionals: then and else belong here in every construct.
 if x then a else b
 -- <- keyword.conditional
 --   ^ keyword.conditional
@@ -30,11 +30,11 @@ Core$for i in L list i
 --         ^ keyword.repeat
 --              ^ keyword.repeat
 
--- Exceptions: then/else/do of a try expression belong to the try.
+-- Exceptions: do after except belongs to the try.
 try f() then g() else h()
 -- <- keyword.exception
---      ^ keyword.exception
---               ^ keyword.exception
+--      ^ keyword.conditional
+--               ^ keyword.conditional
 
 try f() except e do h()
 --      ^ keyword.exception
@@ -56,7 +56,12 @@ return x
 -- <- keyword.return
 
 local x
--- <- keyword.modifier
+-- <- keyword
+
+-- A quoted operator stays an operator.
+symbol ||
+-- <- keyword
+--     ^ operator
 
 -- Word operators are plain operators.
 a and not b

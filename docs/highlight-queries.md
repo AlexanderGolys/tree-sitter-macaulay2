@@ -13,51 +13,50 @@ consumers. It must stay byte-identical to `queries/highlights.scm`, and
 ### Keywords
 
 Keywords are grouped by the construct that introduces them, not by spelling.
-A keyword that several constructs share takes the group of the construct it
-appears in.
+`do` and `from`, which several constructs share, take the group of the construct
+they appear in.
 
 | Capture               | Keywords                                                                      | Example                                              |
 | --------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `@keyword.conditional` | `if`, plus `then` / `else` of an `if`                                        | `if n > 0 then n else -n`                            |
+| `@keyword.conditional` | `if`, and `then` / `else` of any construct                                   | `if n > 0 then n else -n`                            |
 | `@keyword.repeat`     | `for`, `while`, `in`, `from`, `to`, `when`, `list`, `do` of a loop            | `for i from 1 to n when odd i list i`                |
-| `@keyword.exception`  | `try`, `catch`, `throw`, `trap`, `except`, `shield`, plus `then` / `else` / `do` of a `try` | `try f() then g() else h()`, `try f() except e do h()` |
+| `@keyword.exception`  | `try`, `catch`, `throw`, `trap`, `except`, `shield`, plus `do` of an `except`               | `try f() then g() else h()`, `try f() except e do h()` |
 | `@keyword.return`     | `return`, `break`, `continue`                                                 | `for x in L do if x == 0 then break x`               |
-| `@keyword.modifier`   | `global`, `local`, `symbol`, `threadVariable`, `threadLocal`                  | `local x`                                            |
 | `@keyword.debug`      | `time`, `timing`, `elapsedTime`, `elapsedTiming`, `profile`, `TEST`, `breakpoint`, `finish`, `step` | `time gb I`                     |
 | `@keyword.operator`   | `SPACE`; installation operators `:=`, `=`, and `=>` of a typical value | `f ZZ := String => x -> x`     |
-| `@keyword`            | `new`, `of`, `from` of a `new`                                                | `new HashTable of List from {}`                      |
+| `@keyword`            | `new`, `of`, `from` of a `new`; `global`, `local`, `symbol`, `threadVariable`, `threadLocal` | `new HashTable of List from {}`         |
 
 ```m2
 for x in L do (           -- for, in, do: @keyword.repeat
     if x == 0 then break  -- if, then: @keyword.conditional; break: @keyword.return
     else try f x          -- else: @keyword.conditional; try: @keyword.exception
-    then print x          -- then: @keyword.exception
+    then print x          -- then: @keyword.conditional
     except e do print e   -- except, do: @keyword.exception
 )
 ```
 
 ### Method installations
 
-An installation assigns a function to a method on a list of domain types. The
-installed method is `@function.method`; every domain type is `@type.parameter`.
+An installation assigns a function to a method on a list of domain types. A
+method installed by name is `@function.method`; an installed operator stays
+`@operator`, as anywhere else; every domain type is `@type.parameter`.
 
-| Code                             | `@function.method`        | `@type.parameter` |
-| -------------------------------- | ------------------------- | ----------------- |
-| `f ZZ := x -> x`                 | `f`                       | `ZZ`              |
-| `f(ZZ, QQ) := (a, b) -> a`       | `f`                       | `ZZ`, `QQ`        |
-| `Matrix Vector := (M, v) -> M`   | —                         | `Matrix`, `Vector` |
-| `ZZ + QQ := (a, b) -> a`         | `+`                       | `ZZ`, `QQ`        |
-| `- ZZ := x -> x`                 | `-`                       | `ZZ`              |
-| `ZZ ! := x -> x`                 | `!`                       | `ZZ`              |
-| `not ZZ := x -> x`               | — (`not` stays `@operator`) | `ZZ`            |
-| `ZZ and ZZ := (a, b) -> a`       | `and`                     | `ZZ`              |
-| `f ZZ := String => x -> x`       | `f`                       | `ZZ`, `String`    |
-| `installAssignmentMethod(symbol _, T, ZZ, f)` | `_`          | `T`, `ZZ`         |
+| Code                             | `@function.method` | `@operator` | `@type.parameter`  |
+| -------------------------------- | ------------------ | ----------- | ------------------ |
+| `f ZZ := x -> x`                 | `f`                | —           | `ZZ`               |
+| `f(ZZ, QQ) := (a, b) -> a`       | `f`                | —           | `ZZ`, `QQ`         |
+| `Matrix Vector := (M, v) -> M`   | —                  | —           | `Matrix`, `Vector` |
+| `ZZ + QQ := (a, b) -> a`         | —                  | `+`         | `ZZ`, `QQ`         |
+| `- ZZ := x -> x`                 | —                  | `-`         | `ZZ`               |
+| `ZZ ! := x -> x`                 | —                  | `!`         | `ZZ`               |
+| `not ZZ := x -> x`               | —                  | `not`       | `ZZ`               |
+| `ZZ and ZZ := (a, b) -> a`       | —                  | `and`       | `ZZ`               |
+| `f ZZ := String => x -> x`       | `f`                | —           | `ZZ`, `String`     |
+| `installAssignmentMethod(symbol _, T, ZZ, f)` | —     | `_`         | `T`, `ZZ`          |
 
 For adjacency, the case of the left operand decides its role: a lowercase name
 (`f ZZ`) is a method, a capitalized one (`Matrix Vector`) is the first domain
-type. The typical value after `=>` counts as part of the signature. `not` is
-always an operator, even as the sign of a prefix installation.
+type. The typical value after `=>` counts as part of the signature.
 
 ### Names and literals
 
@@ -73,21 +72,26 @@ always an operator, even as the sign of a prefix installation.
 | `@function`           | name bound to a lambda; package functions                          | `f = x -> x^2`                  |
 | `@function.call`      | left operand of application by adjacency                           | `gb I`                          |
 | `@function.builtin`   | `installAssignmentMethod`, `getWWW`, `splitWWW`, `urlEncode`       | `getWWW "https://…"`            |
-| `@property`           | right operand of `_`                                               | `R_0`, `x_i`                    |
 | `@type`               | class and parent of `new`                                          | `new Type of Parent`            |
-| `@module`             | package name passed to a package function                          | `needsPackage "Graphs"`, `importFrom_Core` |
+| `@module`             | package name passed to a package function                          | `needsPackage "Graphs"`                    |
 | `@namespace`          | file passed to `load`                                              | `load "setup.m2"`               |
-| `@number`             | integers, and numbers coerced into a ring                          | `42`, `2_QQ`                    |
+| `@number`             | integers                                                           | `42`                            |
 | `@number.float`       | floats                                                             | `1.5`                           |
 | `@string`             | strings and `///raw///` strings                                    |                                 |
 | `@string.special.url` | strings starting with `http://`, `https://`, `www.`                | `"https://macaulay2.com"`       |
 | `@character.special`  | escape sequences                                                   | `"\n"`                          |
 | `@comment`            | `-- line` and `-* block *-` comments                               |                                 |
-| `@operator`           | every operator not captured more specifically, including `and`, `or`, `xor`, `not` | `+`, `->`, `a and not b` |
+| `@operator`           | every operator not captured more specifically, including `and`, `or`, `xor`, `not`, and a quoted operator | `+`, `->`, `a and not b`, `symbol +` |
 | `@punctuation.bracket` | `( ) [ ] { } <| |>`                                               |                                 |
 | `@punctuation.delimiter` | `,` `;`; binary `.` and `#`                                     | `x.name`, `H#key`               |
 
 ## Conventions
+
+### Syntax only
+
+The query captures what the syntax tree shows. What a name means, such as the
+ring in `2_QQ` or the package in `importFrom_Core`, is left to the language
+server.
 
 ### `Core$`-qualified names
 
@@ -99,7 +103,7 @@ handles the two kinds of names differently, because the grammar does.
 never carry a text predicate:
 
 ```scheme
-"if" @keyword.conditional          ; matches `if` and `Core$if`
+(if_statement "if" @keyword.conditional)  ; matches `if` and `Core$if`
 ```
 
 Words that only continue a construct (`then else do list except when of in
@@ -120,24 +124,17 @@ Prefer `#match?` with this prefix over `#eq?` and `#any-of?`, which would need
 each name listed twice. Names qualified by any other package (`Foo$pi`) stay
 ordinary variables.
 
-### One capture per token
+### General patterns first
 
-Highlighters do not agree on which pattern wins when two patterns capture the
-same node. Neovim prefers the later pattern, while the Rust/CLI highlighter
-decides by match order. To stay correct in both, no token is captured by two
-keyword patterns. A keyword shared by several constructs is matched through
-its parent node:
+When two patterns capture the same token, the later one wins. A keyword shared
+by several constructs therefore gets its usual capture from the token list, and
+a later pattern matches the exception through its parent node:
 
 ```scheme
-(if_statement  (then_clause "then" @keyword.conditional))
-(try_statement (then_clause "then" @keyword.exception))
+["for" "do" "from"] @keyword.repeat
+(except_clause "do" @keyword.exception)
+(new_statement "from" @keyword)
 ```
-
-| Shared keyword | Parent → capture                                                         |
-| -------------- | ------------------------------------------------------------------------ |
-| `then`, `else` | `if_statement` → `@keyword.conditional`, `try_statement` → `@keyword.exception` |
-| `do`           | `loop_body` → `@keyword.repeat`, `except_clause` → `@keyword.exception`  |
-| `from`         | `iteration_range` → `@keyword.repeat`, `new_statement` → `@keyword`      |
 
 ### Predicate-only captures
 
@@ -154,7 +151,7 @@ checks: `^` points at a column, `<-` at the column where the comment starts.
 ```m2
 try f() then g() else h()
 -- <- keyword.exception
---      ^ keyword.exception
+--      ^ keyword.conditional
 ```
 
 Inspect what a file gets highlighted as with:
@@ -168,7 +165,7 @@ tree-sitter query queries/highlights.scm file.m2
 - **Builtin name** — add it to the alternation of the matching `#match?`
   pattern; the `^(Core\\$)?` prefix already covers the qualified form.
 - **Keyword** — add it to the token list of its group. If the keyword already
-  exists in another construct, capture it through its parent as shown above.
+  exists in another construct, capture it through its parent, after the list.
 - **Any change** — add an assertion for it to `test/highlight/`, run
   `tree-sitter test`, then copy `queries/highlights.scm` over
   `queries/macaulay2/highlights.scm`.
